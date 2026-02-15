@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Razorville</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { margin: 0; background-color: #FDF6EC; font-family: 'Inter', sans-serif; overflow: hidden; }
+      #root { width: 100vw; height: 100vh; }
+      /* Custom font simulation for TASA Orbiter if not available */
+      .font-display { font-family: 'Inter', sans-serif; letter-spacing: -0.02em; }
+    </style>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              brand: {
+                blue: '#3395FF',
+                green: '#25D366',
+                purple: '#5C4EE5',
+                red: '#EC4C4C',
+                dark: '#0F1115',
+                bg: '#F8F9FA',
+                surface: '#FFFFFF',
+                border: '#DEE1E3',
+              }
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            }
+          }
+        }
+      }
+    </script>
+  <script type="importmap">
+{
+  "imports": {
+    "three": "https://esm.sh/three@0.169.0",
+    "three/": "https://esm.sh/three@0.169.0/",
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+    "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+    "@react-three/fiber": "https://esm.sh/@react-three/fiber@8.17.10?external=three,react,react-dom",
+    "@react-three/drei": "https://esm.sh/@react-three/drei@9.114.3?external=three,react,react-dom,@react-three/fiber",
+    "@react-three/postprocessing": "https://esm.sh/@react-three/postprocessing@2.16.3?external=three,react,react-dom,@react-three/fiber,postprocessing",
+    "postprocessing": "https://esm.sh/postprocessing@6.36.4?external=three",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "react/": "https://esm.sh/react@^19.2.4/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

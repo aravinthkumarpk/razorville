@@ -1,0 +1,5 @@
+{
+  "name": "Agent Marketplace 3D Visualization",
+  "description": "An interactive 3D office environment visualizing AI agent workflows using Three.js and React Three Fiber.",
+  "requestFramePermissions": []
+}
