@@ -4,27 +4,32 @@ const MAX_SPEED = 2.0;
 const MAX_FORCE = 0.05;
 const SLOW_RADIUS = 3.0;
 
+// Reusable temp vectors to avoid per-frame allocations
+const _desired = new Vector3();
+const _steer = new Vector3();
+const _avoidForce = new Vector3();
+const _circleCenter = new Vector3();
+const _displacement = new Vector3();
+const _yAxis = new Vector3(0, 1, 0);
+
 export const seek = (position: Vector3, target: Vector3, velocity: Vector3): Vector3 => {
-  const desired = new Vector3().subVectors(target, position);
-  desired.normalize().multiplyScalar(MAX_SPEED);
-  const steer = new Vector3().subVectors(desired, velocity);
-  steer.clampLength(0, MAX_FORCE);
-  return steer;
+  _desired.subVectors(target, position).normalize().multiplyScalar(MAX_SPEED);
+  _steer.subVectors(_desired, velocity).clampLength(0, MAX_FORCE);
+  return _steer;
 };
 
 export const arrive = (position: Vector3, target: Vector3, velocity: Vector3): Vector3 => {
-  const desired = new Vector3().subVectors(target, position);
-  const distance = desired.length();
+  _desired.subVectors(target, position);
+  const distance = _desired.length();
   let speed = MAX_SPEED;
-  
+
   if (distance < SLOW_RADIUS) {
     speed = MAX_SPEED * (distance / SLOW_RADIUS);
   }
-  
-  desired.normalize().multiplyScalar(speed);
-  const steer = new Vector3().subVectors(desired, velocity);
-  steer.clampLength(0, MAX_FORCE);
-  return steer;
+
+  _desired.normalize().multiplyScalar(speed);
+  _steer.subVectors(_desired, velocity).clampLength(0, MAX_FORCE);
+  return _steer;
 };
 
 export const avoidObstacles = (
@@ -33,7 +38,7 @@ export const avoidObstacles = (
   obstacles: { x: number; z: number; radius: number }[],
   agentRadius: number = 0.4,
 ): Vector3 => {
-  const avoidForce = new Vector3();
+  _avoidForce.set(0, 0, 0);
 
   for (const obs of obstacles) {
     const dx = position.x - obs.x;
@@ -45,13 +50,13 @@ export const avoidObstacles = (
       // Repel: stronger the closer we are
       const overlap = minDist - dist;
       const strength = overlap / minDist;
-      avoidForce.x += (dx / dist) * strength * 0.15;
-      avoidForce.z += (dz / dist) * strength * 0.15;
+      _avoidForce.x += (dx / dist) * strength * 0.15;
+      _avoidForce.z += (dz / dist) * strength * 0.15;
     }
   }
 
-  avoidForce.clampLength(0, MAX_FORCE * 3);
-  return avoidForce;
+  _avoidForce.clampLength(0, MAX_FORCE * 3);
+  return _avoidForce;
 };
 
 export const resolveCollisions = (
@@ -80,16 +85,15 @@ export const wander = (velocity: Vector3, wanderAngle: number): { force: Vector3
   const circleRadius = 1.0;   // Radius of the wander circle
   const angleChange = 0.3;    // Random change magnitude
 
-  const circleCenter = velocity.clone().normalize().multiplyScalar(circleDistance);
-  
-  const displacement = new Vector3(0, 0, -1);
-  displacement.multiplyScalar(circleRadius);
-  
+  _circleCenter.copy(velocity).normalize().multiplyScalar(circleDistance);
+
+  _displacement.set(0, 0, -1).multiplyScalar(circleRadius);
+
   // Set displacement angle
   const newAngle = wanderAngle + (Math.random() * angleChange - angleChange * 0.5);
-  
-  displacement.applyAxisAngle(new Vector3(0, 1, 0), newAngle);
-  
-  const wanderForce = circleCenter.add(displacement);
-  return { force: wanderForce.clampLength(0, MAX_FORCE), angle: newAngle };
+
+  _displacement.applyAxisAngle(_yAxis, newAngle);
+
+  _circleCenter.add(_displacement).clampLength(0, MAX_FORCE);
+  return { force: _circleCenter, angle: newAngle };
 };

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Canvas } from '@react-three/fiber';
+import { ACESFilmicToneMapping } from 'three';
 import { OrbitControls, Environment, SoftShadows, ContactShadows } from '@react-three/drei';
 import { EffectComposer, Bloom, TiltShift } from '@react-three/postprocessing';
 import { OfficeEnvironment } from './Office';
@@ -12,7 +13,7 @@ export const World = ({ onAgentSelect, selectedAgentId }: { onAgentSelect: (id: 
       shadows
       camera={{ position: [20, 25, 20], fov: 30 }}
       dpr={[1, 2]}
-      gl={{ antialias: true, toneMappingExposure: 0.9 }}
+      gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.9 }}
     >
       <color attach="background" args={[COLORS.background]} />
       <fog attach="fog" args={[COLORS.background, 45, 100]} />
@@ -26,8 +27,9 @@ export const World = ({ onAgentSelect, selectedAgentId }: { onAgentSelect: (id: 
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0001}
+        shadow-normalBias={0.02}
       >
-        <orthographicCamera attach="shadow-camera" args={[-35, 35, 35, -35]} />
+        <orthographicCamera attach="shadow-camera" args={[-20, 20, 20, -20]} />
       </directionalLight>
 
       {/* Warm fill light */}
@@ -71,8 +73,8 @@ export const World = ({ onAgentSelect, selectedAgentId }: { onAgentSelect: (id: 
       {/* Post Processing - Subtle polish */}
       <EffectComposer disableNormalPass>
         {/* Soft bloom for a dreamy but clean look */}
-        <Bloom luminanceThreshold={1.2} mipmapBlur intensity={0.15} radius={0.4} />
-        <TiltShift blur={0.08} /> 
+        <Bloom luminanceThreshold={0.9} mipmapBlur intensity={0.15} radius={0.4} />
+        <TiltShift focusArea={0.6} feather={0.3} /> 
       </EffectComposer>
     </Canvas>
   );

@@ -6,6 +6,10 @@ import { AgentData, SimAgent, ConnectorType } from '../types';
 import { COLORS, OFFICE_LAYOUT, OBSTACLES, REPAIR_DESK, AGENT_ACTIVITIES } from '../constants';
 import { seek, arrive, wander, avoidObstacles, resolveCollisions } from '../utils/steering';
 
+// Module-level constants to avoid per-frame allocations
+const WANDER_CENTER = new Vector3(0, 0, -1);
+const _force = new Vector3();
+
 // Helper to find position of a specific connector DESK
 const getConnectorTarget = (type: ConnectorType): { pos: Vector3, rotation: number } => {
   const layout = OFFICE_LAYOUT[type];
@@ -167,6 +171,7 @@ const AgentMesh = ({ agent, isSelected }: { agent: SimAgent; isSelected: boolean
     let targetHeadY = 0;
     let targetHeadZ = 0;
     let targetHeadX = 0;
+    let jitter = 0;
 
     if (agent.state === 'walking_to_cubicle' || agent.state === 'walking_to_queue' || agent.state === 'walking_to_repair') {
        // Walking Animation
@@ -197,9 +202,8 @@ const AgentMesh = ({ agent, isSelected }: { agent: SimAgent; isSelected: boolean
        yPos += Math.sin(time * 3 + bobOffset.current) * 0.008;
        groupRef.current.rotation.x = 0;
 
-       // Micro movements (typing jitter)
-       const jitter = Math.sin(time * 20) * 0.002;
-       groupRef.current.position.x += jitter;
+       // Micro movements (typing jitter) — applied as absolute offset after lerp below
+       jitter = Math.sin(time * 20) * 0.002;
 
        // Head focused on screen
        targetHeadX = 0.15; // Look down at monitor
@@ -231,7 +235,7 @@ const AgentMesh = ({ agent, isSelected }: { agent: SimAgent; isSelected: boolean
     
     // Apply Smooth Transitions
     // We need to sync with the passed prop position for X/Z, but add our Y offset.
-    groupRef.current.position.x = MathUtils.lerp(groupRef.current.position.x, agent.position.x, 0.2);
+    groupRef.current.position.x = MathUtils.lerp(groupRef.current.position.x, agent.position.x, 0.2) + jitter;
     groupRef.current.position.z = MathUtils.lerp(groupRef.current.position.z, agent.position.z, 0.2);
     // Faster Y lerp when hopping onto/off chair, normal lerp otherwise
     const yLerpSpeed = agent.state === 'working' || agent.state === 'walking_to_queue' || agent.state === 'waiting_for_repair' ? 0.15 : 0.1;
@@ -460,12 +464,25 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
                     agent.targetPosition = pos;
                     agent.state = 'walking_to_repair';
                     agent.stateTimer = 999;
+                    // Cache filtered obstacles excluding repair seat
+                    (agent as any)._cachedObstacles = OBSTACLES.filter(o => {
+                        const dx = Math.abs(o.x - pos.x);
+                        const dz = Math.abs(o.z - pos.z);
+                        return !(dx < 0.5 && dz < 0.5);
+                    });
                 } else if (agent.connectors.length > 0 && Math.random() > 0.3) {
                     const targetConn = agent.connectors[Math.floor(Math.random() * agent.connectors.length)];
                     const target = getConnectorTarget(targetConn);
                     agent.targetPosition = target.pos;
                     agent.state = 'walking_to_cubicle';
                     agent.currentConnector = targetConn;
+                    // Cache filtered obstacles excluding target desk
+                    const layout = OFFICE_LAYOUT[targetConn];
+                    if (layout) {
+                        (agent as any)._cachedObstacles = OBSTACLES.filter(o =>
+                            !(Math.abs(o.x - layout.x) < 0.1 && Math.abs(o.z - layout.z) < 0.1)
+                        );
+                    }
                 } else {
                     agent.stateTimer = 2 + Math.random() * 3; // Stay idle
                 }
@@ -475,11 +492,12 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
             } else if (agent.state === 'working') {
                  // Finish work
                  agent.state = 'walking_to_queue';
-                 agent.targetPosition = new Vector3(0, 0, -1); // Back to wander area
+                 agent.targetPosition = WANDER_CENTER.clone(); // Back to wander area
             } else if (agent.state === 'walking_to_queue') {
                 agent.state = 'idle';
                 agent.stateTimer = 3 + Math.random() * 5;
                 agent.currentConnector = undefined;
+                (agent as any)._cachedObstacles = undefined;
             } else if (agent.state === 'walking_to_repair') {
                 // Arrived at repair desk — sit and wait
                 agent.state = 'waiting_for_repair';
@@ -490,39 +508,23 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
 
         // Steering Logic
         const isStationary = agent.state === 'working' || agent.state === 'waiting_for_repair';
-        let force = new Vector3();
+        _force.set(0, 0, 0);
 
-        // Compute filtered obstacles once — exclude agent's target so it can reach it
-        // Used by BOTH soft avoidance steering AND hard collision resolution
-        let activeObstacles = OBSTACLES;
-        if (agent.currentConnector) {
-          activeObstacles = OBSTACLES.filter(o => {
-              const layout = OFFICE_LAYOUT[agent.currentConnector!];
-              if (!layout) return true;
-              return !(Math.abs(o.x - layout.x) < 0.1 && Math.abs(o.z - layout.z) < 0.1);
-          });
-        } else if (agent.state === 'walking_to_repair' && agent.targetPosition) {
-          // Exclude repair seat obstacles so agent can reach the stool
-          activeObstacles = OBSTACLES.filter(o => {
-              const dx = Math.abs(o.x - agent.targetPosition!.x);
-              const dz = Math.abs(o.z - agent.targetPosition!.z);
-              return !(dx < 0.5 && dz < 0.5);
-          });
-        }
+        // Use cached filtered obstacles (computed on state transitions below)
+        const activeObstacles = (agent as any)._cachedObstacles ?? OBSTACLES;
 
         if (agent.state === 'idle') {
             // Wander near center — offset slightly south to avoid sofa trap
-            const wanderCenter = new Vector3(0, 0, -1);
             const { force: wanderForce, angle } = wander(agent.velocity, agent.wanderAngle || 0);
             agent.wanderAngle = angle;
-            force.add(wanderForce);
+            _force.add(wanderForce);
 
             // Keep within wander radius
-            if (agent.position.distanceTo(wanderCenter) > 3.5) {
-                force.add(seek(agent.position, wanderCenter, agent.velocity));
+            if (agent.position.distanceTo(WANDER_CENTER) > 3.5) {
+                _force.add(seek(agent.position, WANDER_CENTER, agent.velocity));
             }
         } else if ((agent.state === 'walking_to_cubicle' || agent.state === 'walking_to_queue' || agent.state === 'walking_to_repair') && agent.targetPosition) {
-            force.add(arrive(agent.position, agent.targetPosition, agent.velocity));
+            _force.add(arrive(agent.position, agent.targetPosition, agent.velocity));
 
             // Check arrival
             if (agent.position.distanceTo(agent.targetPosition) < 0.2) {
@@ -533,7 +535,7 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
 
         // Obstacle avoidance steering (skip when stationary)
         if (!isStationary) {
-            force.add(avoidObstacles(agent.position, agent.velocity, activeObstacles));
+            _force.add(avoidObstacles(agent.position, agent.velocity, activeObstacles));
 
             // Agent-to-agent separation + lateral deflection for head-on collisions
             const AGENT_RADIUS = 0.35;
@@ -549,8 +551,8 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
                 if (dist < SEPARATION_DIST && dist > 0.001) {
                     const strength = (SEPARATION_DIST - dist) / SEPARATION_DIST;
                     // Radial separation
-                    force.x += (dx / dist) * strength * 0.08;
-                    force.z += (dz / dist) * strength * 0.08;
+                    _force.x += (dx / dist) * strength * 0.08;
+                    _force.z += (dz / dist) * strength * 0.08;
 
                     // Lateral deflection to break head-on deadlocks
                     if (!otherStationary && agent.velocity.lengthSq() > 0.01 && other.velocity.lengthSq() > 0.01) {
@@ -563,8 +565,8 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
                             const perpZ = dx / dist;
                             // Use ID comparison for consistent sidestep direction
                             const side = agent.id < other.id ? 1 : -1;
-                            force.x += perpX * side * strength * 0.15;
-                            force.z += perpZ * side * strength * 0.15;
+                            _force.x += perpX * side * strength * 0.15;
+                            _force.z += perpZ * side * strength * 0.15;
                         }
                     }
                 }
@@ -573,9 +575,10 @@ export const AgentManager = ({ agents, selectedId, onSelect }: { agents: AgentDa
 
         // Apply Physics
         if (!isStationary) {
-            agent.velocity.add(force);
+            agent.velocity.add(_force);
             agent.velocity.clampLength(0, 2.0); // Max Speed
-            agent.position.add(agent.velocity.clone().multiplyScalar(delta));
+            _force.copy(agent.velocity).multiplyScalar(delta);
+            agent.position.add(_force);
             agent.position.y = 0; // Keep on floor
 
             // Hard collision resolution — uses same filtered obstacles as steering

@@ -203,7 +203,7 @@ const GlassPartition = ({ position, rotation = 0, width = 3, height = 2.5 }: { p
       <meshStandardMaterial color={COLORS.furniture.metalFrame} metalness={0.7} roughness={0.2} />
     </Box>
     <Box args={[width - 0.1, height - 0.1, 0.02]} position={[0, height / 2, 0]}>
-      <meshStandardMaterial color="#E8F4FD" transparent opacity={0.12} roughness={0.02} metalness={0.3} />
+      <meshStandardMaterial color="#E8F4FD" transparent opacity={0.12} roughness={0.02} metalness={0.1} />
     </Box>
     <Box args={[width, 0.03, 0.05]} position={[0, height * 0.6, 0]}>
       <meshStandardMaterial color={COLORS.furniture.metalFrame} metalness={0.7} roughness={0.2} />
@@ -552,7 +552,7 @@ const ArchedGlassWall = () => (
     {/* Glass panes */}
     {[-5, 5].map((x, i) => (
       <Box key={i} args={[9.5, 5.8, 0.03]} position={[x, 3, 0]}>
-        <meshStandardMaterial color="#E8F4FD" transparent opacity={0.1} roughness={0.02} metalness={0.4} />
+        <meshStandardMaterial color="#E8F4FD" transparent opacity={0.1} roughness={0.02} metalness={0.1} />
       </Box>
     ))}
 
@@ -599,7 +599,7 @@ const FrontGlassWall = () => {
       {/* Left glass panel */}
       <group position={[-(doorWidth / 2 + panelWidth / 2), 0, 0]}>
         <Box args={[panelWidth, height, 0.05]} position={[0, height / 2, 0]}>
-          <meshStandardMaterial color="#D4ECFA" transparent opacity={0.08} roughness={0.02} metalness={0.5} />
+          <meshStandardMaterial color="#D4ECFA" transparent opacity={0.08} roughness={0.02} metalness={0.1} />
         </Box>
         {/* Vertical mullions */}
         {Array.from({ length: Math.floor(panelWidth / 4) + 1 }, (_, i) => (
@@ -618,7 +618,7 @@ const FrontGlassWall = () => {
       {/* Right glass panel */}
       <group position={[(doorWidth / 2 + panelWidth / 2), 0, 0]}>
         <Box args={[panelWidth, height, 0.05]} position={[0, height / 2, 0]}>
-          <meshStandardMaterial color="#D4ECFA" transparent opacity={0.08} roughness={0.02} metalness={0.5} />
+          <meshStandardMaterial color="#D4ECFA" transparent opacity={0.08} roughness={0.02} metalness={0.1} />
         </Box>
         {Array.from({ length: Math.floor(panelWidth / 4) + 1 }, (_, i) => (
           <Box key={`rv-${i}`} args={[0.08, height, 0.12]} position={[-panelWidth / 2 + i * 4, height / 2, 0]}>
@@ -811,7 +811,7 @@ export const OfficeEnvironment = () => {
         <group key={`wall-${wi}`} position={[x, 0, 0]}>
           {/* Glass panes */}
           <Box args={[0.05, 10, 30]} position={[0, 5, 0]}>
-            <meshStandardMaterial color="#D4ECFA" transparent opacity={0.08} roughness={0.02} metalness={0.5} />
+            <meshStandardMaterial color="#D4ECFA" transparent opacity={0.08} roughness={0.02} metalness={0.1} />
           </Box>
           {/* Vertical mullions */}
           {[-12, -8, -4, 0, 4, 8, 12].map((z, i) => (
